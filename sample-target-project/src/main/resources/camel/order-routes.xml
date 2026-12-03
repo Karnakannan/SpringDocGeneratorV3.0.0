@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<camelContext id="orderContext" xmlns="http://camel.apache.org/schema/spring">
+
+    <route id="createOrderRoute">
+        <from uri="direct:create-order"/>
+        <bean ref="orderValidator"/>
+        <marshal>
+            <json/>
+        </marshal>
+        <to uri="direct:publish-order"/>
+    </route>
+
+    <route id="publishOrderRoute">
+        <from uri="direct:publish-order"/>
+        <log message="Publishing order to Kafka"/>
+        <to uri="kafka:orders"/>
+    </route>
+
+    <route id="customerSyncRoute">
+        <from uri="jms:queue:customer.in"/>
+        <bean ref="customerValidator"/>
+        <choice>
+            <when>
+                <simple>${body.valid} == true</simple>
+                <to uri="http://customer-service/api/customers"/>
+            </when>
+            <otherwise>
+                <to uri="sftp://archive-host/rejected"/>
+            </otherwise>
+        </choice>
+    </route>
+
+</camelContext>
